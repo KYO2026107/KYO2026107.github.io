@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>森谷果樹園｜注文フォーム</title>
+<!--
+  森谷果樹園 LINE注文ボット「注文フォーム」入口ページ (⑧LIFF 方式B・版25)
+
+  役割:
+    - このページが注文フォーム用 LIFF のエンドポイントになる。Apps Script
+      の外 (静的ホスティング) に置く。LIFF SDK の初期化は Apps Script の
+      HtmlService (iframe) 内では進まないため、入口を外に出した
+      (版24マイページの入口ページと同じ作り)。
+    - LIFF SDK で初期化し IDトークンを取得したら、fetch ではなく
+      画面遷移 (location.replace) で GAS の doGet へトークンを渡す。
+      GAS 側がトークンを検証し、商品一覧・登録住所を埋め込んだ
+      注文フォーム (liff/注文フォーム.html) を返す。
+    - このページ自体は注文データを一切扱わない。
+  設定:
+    - LIFF_ID は注文フォーム用 LIFF アプリの ID に差し替える
+      (現在はプレースホルダ '2013021621-t5b02IW0')。
+    - API_URL は公開先のデプロイの URL に差し替える
+      (初期値はテスト用デプロイ)。
+-->
+<style>
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; padding:0}
+  body{font-family:-apple-system,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+       background:#f4f4f6; color:#1c1c1e; font-size:15px; line-height:1.55;
+       padding:0 12px calc(20px + env(safe-area-inset-bottom));}
+  header{padding:16px 4px 8px}
+  header h1{font-size:19px; margin:0 0 2px}
+  header p{margin:0; color:#6b6b70; font-size:13px}
+  .loading{text-align:center; color:#6b6b70; padding:24px 0}
+  .err{color:#d70015; font-size:14px; min-height:1em; margin:10px 4px}
+  .hidden{display:none !important}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>注文フォーム</h1>
+  <p>単一お届け先のご注文フォームです。</p>
+</header>
+
+<p class="err" id="errBox"></p>
+<div id="loadingBox" class="loading">読み込み中です…</div>
+
+<script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<script>
+'use strict';
+/* ===== 設定 (LIFF_ID は注文フォーム用LIFFアプリのID、API_URL は公開先デプロイのURLに差し替える) ===== */
+var LIFF_ID = '2013021621-t5b02IW0';
+var API_URL = 'https://script.google.com/macros/s/AKfycbzxXvlbeZcuQt47StEk2vzZVZtAxFMD2T-Zt7jIodN0_YJjR_xx4H0AMf103yRFgUyyZA/exec';
+
+function showError(msg){
+  document.getElementById('loadingBox').classList.add('hidden');
+  document.getElementById('errBox').textContent = msg;
+}
+
+function init(){
+  if (typeof liff === 'undefined'){
+    showError('読み込みに失敗しました。開き直してください。');
+    return;
+  }
+  liff.init({ liffId: LIFF_ID })
+    .then(function (){
+      if (!liff.isLoggedIn()){ liff.login(); return; }
+      var idToken = liff.getIDToken();
+      if (!idToken){
+        showError('本人確認ができませんでした。LINEアプリから開き直してください。');
+        return;
+      }
+      // fetch ではなく画面遷移で GAS へ渡す (GAS が検証して注文フォームを返す)
+      location.replace(API_URL + '?page=orderform&token=' + encodeURIComponent(idToken));
+    })
+    .catch(function (){
+      showError('読み込みに失敗しました。開き直してください。');
+    });
+}
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
